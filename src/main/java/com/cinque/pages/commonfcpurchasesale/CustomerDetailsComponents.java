@@ -1,7 +1,10 @@
 package com.cinque.pages.commonfcpurchasesale;
 
+import static com.cinque.utils.MessageUtils.waitForNgxSpinner;
 import static com.cinque.utils.SeleniumUtils.*;
 import static com.cinque.enums.WaitType.*;
+
+import com.cinque.testdata.DTO.fcpurchasesaledata.CustomerDetailsData;
 import org.openqa.selenium.By;
 
 public class CustomerDetailsComponents {
@@ -70,4 +73,70 @@ public class CustomerDetailsComponents {
 
     private void registeredCustomerSwitch(){ click(BTN_REGISTERED_CUSTOMER_SWITCH, CLICKABLE); }
     private void customerSwitchConfirmation(){click(BTN_SWITCH_CONFIRMATION_ACCEPT, CLICKABLE); }
+
+    private void enterRemId(String id){ sendKeys(TXT_REM_SEARCH,  id, CLICKABLE, "Customer Rem ID" ); }
+    private void clickOnRemSearchButton(){ click(BTN_SEARCH,  CLICKABLE); }
+    private void closePopUpScreen(){ click(BTN_POPUP_CLOSE, CLICKABLE); }
+    private void clickRepresentativeButton(){ click(BTN_REPRESENTATIVE, CLICKABLE); }
+    private void selectRepresentativeName(String repName){
+        By representativeLocator = By.xpath("//td[normalize-space()='" + repName + "']");
+        click(representativeLocator, CLICKABLE, "Representative");
+    }
+
+    public void fillRemitterDetails(CustomerDetailsData data) {
+        if (data.getCustomertype().equalsIgnoreCase("Registered Customer")) {
+            registeredCustomerSwitch();
+            customerSwitchConfirmation();
+            waitForSleep(200);
+            enterRemId(data.getRemitterid());
+            clickOnRemSearchButton();
+            waitForNgxSpinner();
+            if (isDisplayed(BTN_POPUP_CLOSE)) {
+                waitForNgxSpinner();
+                closePopUpScreen();
+            }
+            if (isNotBlank(data.getRepresentativename())) {
+                clickRepresentativeButton();
+                waitForNgxSpinner();
+                selectRepresentativeName(data.getRepresentativename());
+            }
+        }else{
+            enterFirstName(data.getFirstname());
+            if(isNotBlank(data.getMiddlename())){
+                enterMiddleName(data.getMiddlename());
+            }
+            enterLastName(data.getLastname());
+            selectRiskCategory(data.getRiskcategory());
+            selectGender(data.getGender());
+            selectResidentType(data.getResidenttype());
+            selectNationality(data.getNationality());
+            enterDOB(data.getDob());
+            if(isNotBlank(data.getCountryofbirth())){
+                selectBirthCountry(data.getCountryofbirth());
+            }
+            enterMobileNo(data.getMobilenumber());
+            selectIdType(data.getIdtype());
+            enterIdNumber(data.getIdnumber());
+            enterIdIssueDate(data.getIdissuedate());
+            enterIdExpireDate(data.getIdexpirydate());
+            selectCountryOfIssue(data.getCountryofissue());
+            expandCustomerSection();
+            waitForSleep(200);
+            enterPlaceOfIssue(data.getPlaceofissue());
+            enterAddress(data.getAddress());
+            enterMail(data.getEmail());
+            enterHomeAddress(data.getHomecountryaddress());
+            enterVisaNumber(data.getVisanumber());
+            enterVisaExpiryDate(data.getVisaexpirydate());
+            if(isNotBlank(data.getEconomicactivity())){
+                selectEconomicActivity(data.getEconomicactivity());
+            }
+            if(isNotBlank(data.getEmployer())){
+                enterEmployerName(data.getEmployer());
+            }
+            if(isNotBlank(data.getOccupation())){
+                selectOccupation(data.getOccupation());
+            }
+        }
+    }
 }

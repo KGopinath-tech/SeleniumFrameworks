@@ -75,6 +75,7 @@ public class SidebarMenuComponent {
         click(TXN_OUTWARD_MENU,  CLICKABLE);
     }
     private void getInwardMenu(){click(TXN_INWARD_MENU,  CLICKABLE);}
+    private void getForexMenu(){click(TXN_FOREX_MENU,  CLICKABLE);}
 
     public void getCustomerRegistrationMenu(){
         getMastersMenu();
@@ -118,6 +119,13 @@ public class SidebarMenuComponent {
         getInwardMenu();
         waitForSleep(450);
         click(IN_INWARD_REMITTANCE_MENU,  CLICKABLE);
+    }
+    public void getFCPurchaseSaleMenu(){
+        getTransactionMenu();
+        waitForSleep(350);
+        getForexMenu();
+        waitForSleep(350);
+        click(FOREX_PURCHASE_SALE_MENU,  CLICKABLE);
     }
 
 }

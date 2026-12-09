@@ -1,9 +1,6 @@
 package com.cinque.utils;
 
-import com.cinque.testdata.InwardRemittanceTestData;
-import com.cinque.testdata.OutwardRemittanceTestData;
-import com.cinque.testdata.CustomerRegisterTestData;
-import com.cinque.testdata.SpecialRateRequestTestData;
+import com.cinque.testdata.*;
 import io.github.sskorol.core.DataSupplier;
 import io.github.sskorol.data.TestDataReader;
 import io.github.sskorol.data.XlsxReader;
@@ -44,6 +41,13 @@ public class DataProviderUtils {
         String testcaseName = method.getName();
         return TestDataReader.use(XlsxReader.class).withTarget(InwardRemittanceTestData.class)
                 .withSource("testdata/inwardtestdata.xlsx")
+                .read().filter(testdata -> testdata.getTestcasename().equalsIgnoreCase(testcaseName));
+    }
+    @DataSupplier
+    public StreamEx<FCPurchaseSaleTestData> getFCPurchaseSaleData(Method method){
+        String testcaseName = method.getName();
+        return TestDataReader.use(XlsxReader.class).withTarget(FCPurchaseSaleTestData.class)
+                .withSource("testdata/fcpurchasesaledata.xlsx")
                 .read().filter(testdata -> testdata.getTestcasename().equalsIgnoreCase(testcaseName));
     }
 }
