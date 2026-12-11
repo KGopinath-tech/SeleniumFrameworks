@@ -6,12 +6,15 @@ import com.cinque.driver.DriverManager;
 import com.cinque.enums.WaitType;
 import org.apache.commons.lang3.StringUtils;
 import org.openqa.selenium.*;
+import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.cinque.enums.WaitType.*;
 import static org.openqa.selenium.support.ui.ExpectedConditions.*;
@@ -345,6 +348,11 @@ public class SeleniumUtils {
         ExtentLogger.info(elementName + " clicked successfully");
     }
 
+    public static void doubleClick(By by, WaitType waitType) {
+        WebElement element = waitFor(by, waitType);
+        Actions actions = new Actions(DriverManager.getDriver());
+        actions.doubleClick(element).perform();
+    }
     public static void click(By by, WaitType waitType) {
         WebElement element = waitFor(by, waitType);
         element.click();
@@ -359,6 +367,39 @@ public class SeleniumUtils {
         element.clear();
         element.sendKeys(value);
         ExtentLogger.info(value + " is entered successfully in " + elementname);
+    }
+    public static void sendAmount(By by, String value, WaitType waitType, String elementName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(elementName + " value is blank");
+        }
+
+        BigDecimal expected = new BigDecimal(value.trim().replace(",", ""));
+        WebElement input = waitFor(by, waitType);
+
+        input.click();
+        waitForSleep(500);
+        input.sendKeys(Keys.CONTROL, "a");
+        input.sendKeys(expected.toPlainString());
+        String afterTyping = input.getDomProperty("value");
+
+        WebDriver browser = ((WrapsDriver) input).getWrappedDriver();
+        WebElement focused = browser.switchTo().activeElement();
+
+        if (!input.equals(focused)) {
+            throw new AssertionError(elementName + " lost focus before Tab. Focus is on "
+                    + focused.getTagName() + "#" + focused.getDomAttribute("id"));
+        }
+
+        new Actions(browser).sendKeys(Keys.TAB).perform();
+        String afterTab = waitFor(by, waitType).getDomProperty("value");
+
+        if (afterTab == null || afterTab.isBlank()
+                || expected.compareTo(new BigDecimal(afterTab.trim().replace(",", ""))) != 0) {
+            throw new AssertionError(elementName + " expected [" + expected.toPlainString()
+                    + "], after typing [" + afterTyping + "], after Tab [" + afterTab + "]");
+        }
+
+        ExtentLogger.info(elementName + " verified as " + afterTab);
     }
 
     private static void handleCalendarIfPresent() {
@@ -407,10 +448,10 @@ public class SeleniumUtils {
         WebElement toggle = getWait().until(elementToBeClickable(by));
 
         boolean currentState = getToggleState(toggle);
-        System.out.println("[Toggle] Current: " + currentState + " → Desired: " + desiredState);
+       // System.out.println("[Toggle] Current: " + currentState + " → Desired: " + desiredState);
 
         if (currentState == desiredState) {
-            System.out.println("[Toggle] Already in desired state — skipping click.");
+          //  System.out.println("[Toggle] Already in desired state — skipping click.");
             return;
         }
 

@@ -17,7 +17,7 @@ public class LoginPage {
     private static final By TXT_BOX_PASSWORD = By.id("exampleInputPassword1");
     private static final By BTN_LOGIN = By.xpath("//button[@type='submit']");
     private static final By DRP_BRANCH = By.xpath("//div[contains(@class, 'select')]/select");
-    private static final By BTN_CONTINUE = By.xpath("//button[@type='button']");
+    private static final By BTN_CONTINUE = By.xpath("//button[normalize-space()='Continue']");
 
     private LoginPage setUsername( String username ){
         sendKeys(TXT_BOX_USERNAME, username,PRESENT, "Username");
@@ -32,12 +32,12 @@ public class LoginPage {
         return new HomePage();
     }
     public void selectBranch(String value){
-        waitForNgxSpinner();
+        //waitForNgxSpinner();
         DropDownUtils.select(DRP_BRANCH,value, SelectionType.VISIBLE_TEXT);
     }
 
     public void clickContinue(){
-        DriverManager.getDriver().findElement(BTN_CONTINUE).click();
+        click(BTN_CONTINUE, CLICKABLE);
     }
     public HomePage loginToSymexApplication(String username, String password){  //Method Chaining
        return setUsername(username).setPassword(password).setLogin();

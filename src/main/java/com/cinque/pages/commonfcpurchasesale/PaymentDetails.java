@@ -1,8 +1,17 @@
 package com.cinque.pages.commonfcpurchasesale;
 
+import com.cinque.driver.DriverManager;
 import com.cinque.testdata.DTO.fcpurchasesaledata.PaymentDetailsData;
 import org.openqa.selenium.By;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+import java.util.Objects;
+
 import static com.cinque.enums.WaitType.*;
+import static com.cinque.utils.MessageUtils.waitForNgxSpinner;
 import static com.cinque.utils.SeleniumUtils.*;
 
 public class PaymentDetails {
@@ -28,18 +37,18 @@ public class PaymentDetails {
     private static final By TXT_BANK_AMOUNT = By.id("Amount");
 
     //Sale - Cheque Paymode
-    private static final By TXT_CHEQUE_BANK1 = By.id("RBank1");
-    private static final By TXT_CHEQUE_NO1 = By.id("RChequeNo1");
+    private static final By TXT_CHEQUE_BANK1 = By.xpath("//input[@id='RBank1']");
+    private static final By TXT_CHEQUE_NO1 = By.xpath("//input[@id='RChequeNo1']");
     private static final By CLD_RECEIVE_CHEQUE_DATE1 = By.xpath("//label[normalize-space()='Receive Cheque Due Date1']/preceding-sibling::*//input");
-    private static final By TXT_CHEQUE_RECEIVE_AMOUNT1 = By.id("RAmount1");
-    private static final By TXT_CHEQUE_BANK2 = By.id("RBank2");
-    private static final By TXT_CHEQUE_NO2 = By.id("RChequeNo2");
+    private static final By TXT_CHEQUE_RECEIVE_AMOUNT1 = By.xpath("//input[@id='RAmount1']");
+    private static final By TXT_CHEQUE_BANK2 = By.xpath("//input[@id='RBank2']");
+    private static final By TXT_CHEQUE_NO2 = By.xpath("//input[@id='RChequeNo2']");
     private static final By CLD_RECEIVE_CHEQUE_DATE2 = By.xpath("//label[normalize-space()='Receive Cheque Due Date2']/preceding-sibling::*//input");
-    private static final By TXT_CHEQUE_RECEIVE_AMOUNT2 = By.id("RAmount2");
-    private static final By TXT_CHEQUE_BANK3 = By.id("RBank3");
-    private static final By TXT_CHEQUE_NO3 = By.id("RChequeNo3");
+    private static final By TXT_CHEQUE_RECEIVE_AMOUNT2 = By.xpath("//input[@id='RAmount2']");
+    private static final By TXT_CHEQUE_BANK3 = By.xpath("//input[@id='RBank3']");
+    private static final By TXT_CHEQUE_NO3 = By.xpath("//input[@id='RChequeNo3']");
     private static final By CLD_RECEIVE_CHEQUE_DATE3 = By.xpath("//label[normalize-space()='Receive Cheque Due Date3']/preceding-sibling::*//input");
-    private static final By TXT_CHEQUE_RECEIVE_AMOUNT3 = By.id("RAmount3");
+    private static final By TXT_CHEQUE_RECEIVE_AMOUNT3 = By.xpath("//input[@id='RAmount3']");
 
     private void selectModeOfPayment(String modeOfPayment) {selectDropdownWithRetry(DRP_MODE_OF_PAY,  modeOfPayment);}
     private void enterCommission(String commission){ sendKeys(TXT_COMMISSION, commission, CLICKABLE, "Commission");}
@@ -64,67 +73,93 @@ public class PaymentDetails {
     private void fillChequeDate3(String date){ sendKeys(CLD_RECEIVE_CHEQUE_DATE3,   date, CLICKABLE, "Cheque Date 3");}
     private void fillChequeAmount3(String amount){ sendKeys(TXT_CHEQUE_RECEIVE_AMOUNT3,    amount, CLICKABLE, "Cheque Amount 3");}
 
-    public void fillPaymentDetails(PaymentDetailsData data){
-        if(data.getModeOfPayment().equalsIgnoreCase("Cash")){
-            selectModeOfPayment(data.getModeOfPayment());
-            if(isNotBlank(data.getCommission())){
-                enterCommission(data.getCommission());
-            }
-            if(isNotBlank(data.getDiscount())){
-                enterDiscount(data.getDiscount());
-            }
-        } else if (data.getModeOfPayment().equalsIgnoreCase("Bank Transfer")) {
-            selectModeOfPayment(data.getModeOfPayment());
-            if(isNotBlank(data.getCommission())){
-                enterCommission(data.getCommission());
-            }
-            if(isNotBlank(data.getDiscount())){
-                enterDiscount(data.getDiscount());
-            }
+    private void fillReceivedCheques(PaymentDetailsData data) {
+        waitForSleep(2000);
+        fillChequeBank1(data.getChequeReceiveBank1());
+        fillChequeNo1(data.getChequeReceiveNo1());
+        fillChequeDate1(data.getChequeReceiveDate1());
+        fillChequeAmount1(data.getChequeReceiveAmount1());
+
+        if (isNotBlank(data.getChequeReceiveBank2())) {
+            fillChequeBank2(data.getChequeReceiveBank2());
+            fillChequeNo2(data.getChequeReceiveNo2());
+            fillChequeDate2(data.getChequeReceiveDate2());
+            fillChequeAmount2(data.getChequeReceiveAmount2());
+        }
+
+        if (isNotBlank(data.getChequeReceiveBank3())) {
+            fillChequeBank3(data.getChequeReceiveBank3());
+            fillChequeNo3(data.getChequeReceiveNo3());
+            fillChequeDate3(data.getChequeReceiveDate3());
+            fillChequeAmount3(data.getChequeReceiveAmount3());
+        }
+    }
+    public void fillPaymentDetails(PaymentDetailsData data) {
+        waitForNgxSpinner();
+        String mode = Objects.toString(data.getModeOfPayment(), "").trim();
+        boolean cash = "Cash".equalsIgnoreCase(mode);
+        boolean bankTransfer = "Bank Transfer".equalsIgnoreCase(mode);
+
+        if (!cash && !bankTransfer && !"Cheque".equalsIgnoreCase(mode)) {
+            throw new IllegalArgumentException("Unsupported Mode Of Pay in Excel: '" + mode + "'");
+        }
+
+        selectModeOfPayment(mode);
+
+        if (isNotBlank(data.getCommission())) {
+            enterCommission(data.getCommission());
+        }
+        if (isNotBlank(data.getDiscount())) {
+            enterDiscount(data.getDiscount());
+        }
+
+        if (cash) {
+            return;
+        }
+        if (bankTransfer) {
             selectBankAccount(data.getAccount());
+            return;
         }
-        // Cheque Purchase - based on Cheque Bank dropdown selction on the screen
-        else if (data.getModeOfPayment().equalsIgnoreCase("Cheque")) {
-            selectModeOfPayment(data.getModeOfPayment());
-            if(isDisplayed(DRP_CHEQUE_BANK)){
-                if(isNotBlank(data.getCommission())){
-                    enterCommission(data.getCommission());
-                }
-                if(isNotBlank(data.getDiscount())){
-                    enterDiscount(data.getDiscount());
-                }
-                selectChequeBank(data.getChequeBank());
-                selectChequeNo(data.getChequeNumber());
-                selectChequeDate(data.getChequeDate());
-            }
-            else{
-                if(isNotBlank(data.getCommission())){
-                    enterCommission(data.getCommission());
-                }
-                if(isNotBlank(data.getDiscount())){
-                    enterDiscount(data.getDiscount());
-                }
-                fillChequeBank1(data.getChequeReceiveBank1());
-                fillChequeNo1(data.getChequeReceiveNo1());
-                fillChequeDate1(data.getChequeReceiveDate1());
-                fillChequeAmount1(data.getChequeReceiveAmount1());
 
-                if(isNotBlank(data.getChequeReceiveBank2())){
-                    fillChequeBank2(data.getChequeReceiveBank2());
-                    fillChequeNo2(data.getChequeReceiveNo2());
-                    fillChequeDate2(data.getChequeReceiveDate2());
-                    fillChequeAmount2(data.getChequeReceiveAmount2());
-                }
-                if(isNotBlank(data.getChequeReceiveBank3())){
-                    fillChequeBank3(data.getChequeReceiveBank3());
-                    fillChequeNo3(data.getChequeReceiveNo3());
-                    fillChequeDate3(data.getChequeReceiveDate3());
-                    fillChequeAmount3(data.getChequeReceiveAmount3());
-                }
-
-
-            }
-
+        if (waitForChequeForm() == ChequeForm.ISSUE) {
+            selectChequeBank(data.getChequeBank());
+            selectChequeNo(data.getChequeNumber());
+            selectChequeDate(data.getChequeDate());
+        } else {
+            fillReceivedCheques(data);
         }
+    }
+    private enum ChequeForm { ISSUE, RECEIVE }
+
+    private static final By CHEQUE_BANK_CONTROLS = By.xpath(
+            "(//div[normalize-space()='Cheque Bank'][not(.//div[normalize-space()='Cheque Bank'])]"
+                    + " | //input[@id='RBank1' and not(@readonly)])"
+                    + "[not(ancestor-or-self::*[@disabled or @aria-disabled='true'"
+                    + " or contains(concat(' ', normalize-space(@class), ' '), ' p-disabled ')])]");
+
+    private ChequeForm waitForChequeForm() {
+        return new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(5))
+                .ignoring(StaleElementReferenceException.class)
+                .withMessage("Expected one active bank field: Cheque Bank or Receive Cheque Bank1.")
+                .until(driver -> {
+                    boolean canIssue = false;
+                    boolean canReceive = false;
+
+                    for (WebElement field : driver.findElements(CHEQUE_BANK_CONTROLS)) {
+                        if (!field.isDisplayed() || !field.isEnabled()) {
+                            continue;
+                        }
+                        if ("RBank1".equals(field.getDomAttribute("id"))) {
+                            canReceive = true;
+                        } else {
+                            canIssue = true;
+                        }
+                    }
+
+                    if (canIssue == canReceive) {
+                        return null;
+                    }
+                    return canIssue ? ChequeForm.ISSUE : ChequeForm.RECEIVE;
+                });
     }
 }

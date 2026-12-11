@@ -17,22 +17,22 @@ public class FCPurchaseSaleTest extends BaseTest{
 
     @FrameworkAnnotation(category = {"Funtional"}, author = "Gopinath")
     @Test(dataProvider = "getFCPurchaseSaleData", dataProviderClass = DataProviderUtils.class)
-    public void initiateFCPurchaseSaleTest(FCPurchaseSaleTestData testData){
+    public void initiateFCPurchaseSale(FCPurchaseSaleTestData testData){
         LoginPage login = new LoginPage();
         login.loginToSymexApplication(testData.getUsername(), testData.getPassword());
         login.selectBranch(Configfactory.getConfig().entitySelection());
         login.clickContinue();
 
-        FCPurchaseSalePage fcPurchaseSalePageage = new FCPurchaseSalePage();
-        fcPurchaseSalePageage.getFCPurchaseSalePage();
+        FCPurchaseSalePage fcPurchaseSalePage = new FCPurchaseSalePage();
+        fcPurchaseSalePage.getFCPurchaseSalePage();
 
-        fcPurchaseSalePageage.fillCustomerDetails(CustomerDetailsMapper.map(testData));
-        fcPurchaseSalePageage.fillAmountDetails(AmountDetailsMapper.map(testData));
-        fcPurchaseSalePageage.fillPaymentDetails(PaymentDetailsMapper.map(testData));
-        fcPurchaseSalePageage.fillOtherDetails(OtherDetailsMapper.map(testData));
+        fcPurchaseSalePage.fillCustomerDetails(CustomerDetailsMapper.map(testData));
+        fcPurchaseSalePage.fillAmountDetails(AmountDetailsMapper.map(testData));
+        fcPurchaseSalePage.fillPaymentDetails(PaymentDetailsMapper.map(testData));
+        fcPurchaseSalePage.fillOtherDetails(OtherDetailsMapper.map(testData));
 
-        fcPurchaseSalePageage.clickOnSaveButton();
-        fcPurchaseSalePageage.clickOnApproveButton();
+        fcPurchaseSalePage.clickOnSaveButton();
+        fcPurchaseSalePage.clickOnApproveButton();
         MessageUtils.validateMessages(testData.getToastType(), testData.getExpectedMessage());
 
 

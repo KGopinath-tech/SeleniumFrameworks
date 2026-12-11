@@ -8,6 +8,7 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import static com.cinque.utils.DataUtils.getExpectedMessagesFromExcel;
@@ -58,16 +59,16 @@ public class MessageUtils {
         try {
             appearWait.until(ExpectedConditions.visibilityOfElementLocated(NGX_SPINNER_TAG));
             spinnerAppeared = true;
-            System.out.println("Spinner detected — waiting for it to disappear...");
+           // System.out.println("Spinner detected — waiting for it to disappear...");
         } catch (TimeoutException ignored) {
-            System.out.println("Spinner did not appear — skipping wait.");
+           // System.out.println("Spinner did not appear — skipping wait.");
         }
 
         if (spinnerAppeared) {
             try {
                 disappearWait.until(
                         ExpectedConditions.invisibilityOfElementLocated(NGX_SPINNER_TAG));
-                System.out.println("Spinner disappeared — proceeding.");
+               // System.out.println("Spinner disappeared — proceeding.");
             } catch (TimeoutException e) {
                 System.out.println("WARNING: Spinner still visible after "
                         + SPINNER_DISAPPEAR_TIMEOUT.getSeconds() + "s — proceeding anyway.");
@@ -134,11 +135,11 @@ public class MessageUtils {
         String actualHeader = fetchToastHeader();
         List<String> actualMessages = fetchToastMessages();
 
-        System.out.println("=== Toast Validation ===");
-        System.out.println("  Expected type : " + expectedType);
-        System.out.println("  Actual header : " + actualHeader);
-        System.out.println("  Messages      : " + actualMessages);
-        System.out.println("========================");
+//        System.out.println("=== Toast Validation ===");
+//        System.out.println("  Expected type : " + expectedType);
+//        System.out.println("  Actual header : " + actualHeader);
+//        System.out.println("  Messages      : " + actualMessages);
+//        System.out.println("========================");
 
         // 1. Type check (Success / Error / Warning / Info)
         if (!normalize(actualHeader).contains(normalize(expectedType))) {
@@ -161,7 +162,7 @@ public class MessageUtils {
 
         if (!missing.isEmpty()) {
             throw new AssertionError(
-                    "\nMissing messages : " + missing +
+                    "\nExpected messages : " + missing +
                             "\nActual messages  : " + actualMessages);
         }
 

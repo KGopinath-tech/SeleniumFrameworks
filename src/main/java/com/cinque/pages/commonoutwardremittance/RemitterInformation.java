@@ -28,8 +28,9 @@ public class RemitterInformation {
     }
     private void clickonCloseButton() { click(BTN_POPUP_CLOSE, CLICKABLE);}
     private void selectRepresentative(String repName){
-        By representativeLocator = By.xpath("//td[normalize-space()='" + repName + "']");
-        click(representativeLocator, CLICKABLE, "Representative");
+        By representativeLocator = By.xpath(
+                "//td[contains(normalize-space(.), \"" + repName.trim() + "\")]");
+        doubleClick(representativeLocator, CLICKABLE);
     }
     private void clickRepresentativeButton(){
         click(BTN_REPRESENTATIVE, CLICKABLE);

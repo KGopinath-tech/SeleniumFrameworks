@@ -9,30 +9,30 @@ import org.openqa.selenium.By;
 
 public class CustomerDetailsComponents {
 
-    private static final By TXT_FIRST_NAME = By.id("FirstName");
-    private static final By TXT_MIDDLE_NAME = By.id("MiddleName");
-    private static final By TXT_LAST_NAME = By.id("LastName");
+    private static final By TXT_FIRST_NAME = By.xpath("//input[@id='FirstName']");
+    private static final By TXT_MIDDLE_NAME = By.xpath("//input[@id='MiddleName']");
+    private static final By TXT_LAST_NAME = By.xpath("//input[@id='LastName']");
     private static final By DRP_RISK_CATEGORY = By.id("RiskCategory");
     private static final By DRP_GENDER = By.id("Gender");
     private static final By DRP_RESIDENT_TYPE = By.id("Resident");
     private static final By DRP_NATIONALITY = By.id("Nationality");
     private static final By CLD_DOB = By.xpath("//label[normalize-space()='Date of Birth']/preceding-sibling::*//input");
     private static final By DRP_COUNTRY_OF_BIRTH = By.id("CountryOfBirth");
-    private static final By TXT_MOBILE_NUMBER = By.id("Mobile");
+    private static final By TXT_MOBILE_NUMBER = By.xpath("//input[@id='Mobile']");
     private static final By DRP_ID_TYPE = By.id("IDType");
-    private static final By TXT_ID_NUMBER = By.id("IDNumber");
+    private static final By TXT_ID_NUMBER = By.xpath("//input[@id='IDNumber']");
     private static final By CLD_ID_ISSUE_DATE = By.xpath("//label[normalize-space()='ID Issue Date']/preceding-sibling::*//input");
     private static final By CLD_ID_EXPIRY_DATE = By.xpath("//label[normalize-space()='ID Expiry Date']/preceding-sibling::*//input");
     private static final By DRP_COUNTRY_OF_ISSUE = By.id("CountryOfIssue");
     private static final By BTN_EXPAND = By.xpath("//a[contains(normalize-space(),'Show More')]");
-    private static final By TXT_PLACE_OF_ISSUE = By.id("PlaceOfIssue");
-    private static final By TXT_ADDRESS = By.id("Address1");
-    private static final By TXT_EMAIL = By.id("EmailID");
-    private static final By TXT_HOME_COUNTRY_ADDRESS = By.id("HomeCountryAddress");
-    private static final By TXT_VISA_NUMBER = By.id("VisaNumber");
+    private static final By TXT_PLACE_OF_ISSUE = By.xpath("//input[@id='PlaceOfIssue']");
+    private static final By TXT_ADDRESS = By.xpath("//input[@id='Address1']");
+    private static final By TXT_EMAIL = By.xpath("//input[@id='EmailID']");
+    private static final By TXT_HOME_COUNTRY_ADDRESS = By.xpath("//input[@id='HomeCountryAddress']");
+    private static final By TXT_VISA_NUMBER = By.xpath("//input[@id='VisaNumber']");
     private static final By CLD_VISA_EXPIRY_DATE = By.xpath("//label[normalize-space()='Visa Expiry Date']/preceding-sibling::*//input");
     private static final By DRP_ECONOMIC_ACTIVITY = By.id("EconomicActivity");
-    private static final By TXT_EMPLOYER = By.id("Employer");
+    private static final By TXT_EMPLOYER = By.xpath("//input[@id='Employer']");
     private static final By DRP_OCCUPATION = By.id("Occupation");
 
     private static final By BTN_REGISTERED_CUSTOMER_SWITCH = By.xpath("//button[normalize-space()='Registered Customer']");
@@ -45,8 +45,8 @@ public class CustomerDetailsComponents {
     private static final By BTN_ADVANCED_SEARCH = By.xpath("//button/*[contains(@class,'fa-solid fa-sliders slider-icon')]");
     private static final By BTN_REPRESENTATIVE = By.xpath("//div[normalize-space()='Select Representative']");
 
-    private void enterFirstName( String firstName) { sendKeys(TXT_FIRST_NAME, firstName, CLICKABLE, "Customer First Name" ); }
-    private void enterMiddleName( String middleName) { sendKeys(TXT_MIDDLE_NAME,  middleName, CLICKABLE, "Customer Middle Name" ); }
+    private void enterFirstName(String firstName) { sendKeys(TXT_FIRST_NAME, firstName, CLICKABLE, "Customer First Name" ); }
+    private void enterMiddleName(String middleName) { sendKeys(TXT_MIDDLE_NAME,  middleName, CLICKABLE, "Customer Middle Name" ); }
     private void enterLastName(String lastName) { sendKeys(TXT_LAST_NAME, lastName, CLICKABLE, "Customer Last Name" ); }
     private void selectRiskCategory(String category){ selectDropdownWithRetry(DRP_RISK_CATEGORY, category );}
     private void selectGender(String gender){ selectDropdownWithRetry(DRP_GENDER, gender); }
@@ -79,12 +79,14 @@ public class CustomerDetailsComponents {
     private void closePopUpScreen(){ click(BTN_POPUP_CLOSE, CLICKABLE); }
     private void clickRepresentativeButton(){ click(BTN_REPRESENTATIVE, CLICKABLE); }
     private void selectRepresentativeName(String repName){
-        By representativeLocator = By.xpath("//td[normalize-space()='" + repName + "']");
-        click(representativeLocator, CLICKABLE, "Representative");
+        By representativeLocator = By.xpath(
+                "//td[contains(normalize-space(.), \"" + repName.trim() + "\")]");
+        doubleClick(representativeLocator, CLICKABLE);
     }
 
     public void fillRemitterDetails(CustomerDetailsData data) {
         if (data.getCustomertype().equalsIgnoreCase("Registered Customer")) {
+            waitForSleep(200);;
             registeredCustomerSwitch();
             customerSwitchConfirmation();
             waitForSleep(200);
@@ -99,8 +101,12 @@ public class CustomerDetailsComponents {
                 clickRepresentativeButton();
                 waitForNgxSpinner();
                 selectRepresentativeName(data.getRepresentativename());
+                waitForSleep(250);
             }
         }else{
+            waitForNgxSpinner();
+            expandCustomerSection();
+            waitForNgxSpinner();
             enterFirstName(data.getFirstname());
             if(isNotBlank(data.getMiddlename())){
                 enterMiddleName(data.getMiddlename());
@@ -120,8 +126,6 @@ public class CustomerDetailsComponents {
             enterIdIssueDate(data.getIdissuedate());
             enterIdExpireDate(data.getIdexpirydate());
             selectCountryOfIssue(data.getCountryofissue());
-            expandCustomerSection();
-            waitForSleep(200);
             enterPlaceOfIssue(data.getPlaceofissue());
             enterAddress(data.getAddress());
             enterMail(data.getEmail());
