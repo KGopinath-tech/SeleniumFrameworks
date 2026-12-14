@@ -12,6 +12,7 @@ public class ReceiverInformation {
 
     private static final By BTN_CLEAR = By.xpath("//button[@class='btn btn-filled clear-button fs-medium'][normalize-space()='Clear']");
     private static final By BTN_ADV_SEARCH = By.xpath("//button[@class='btn btn-filled fs-medium']//*[@class='btn-icon-style slider-icon']");
+
     private static final By BTN_SEARCH= By.xpath("//button[@class='btn btn-filled px-5'][normalize-space()='Search']");
 
     private static final By DRP_RECEIVER_TYPE = By.id("receiverType");

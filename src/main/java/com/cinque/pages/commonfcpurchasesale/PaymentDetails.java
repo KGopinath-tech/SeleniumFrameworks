@@ -7,7 +7,12 @@ import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
 
 import static com.cinque.enums.WaitType.*;
@@ -73,29 +78,7 @@ public class PaymentDetails {
     private void fillChequeDate3(String date){ sendKeys(CLD_RECEIVE_CHEQUE_DATE3,   date, CLICKABLE, "Cheque Date 3");}
     private void fillChequeAmount3(String amount){ sendKeys(TXT_CHEQUE_RECEIVE_AMOUNT3,    amount, CLICKABLE, "Cheque Amount 3");}
 
-    private void fillReceivedCheques(PaymentDetailsData data) {
-        waitForSleep(2000);
-        fillChequeBank1(data.getChequeReceiveBank1());
-        fillChequeNo1(data.getChequeReceiveNo1());
-        fillChequeDate1(data.getChequeReceiveDate1());
-        fillChequeAmount1(data.getChequeReceiveAmount1());
-
-        if (isNotBlank(data.getChequeReceiveBank2())) {
-            fillChequeBank2(data.getChequeReceiveBank2());
-            fillChequeNo2(data.getChequeReceiveNo2());
-            fillChequeDate2(data.getChequeReceiveDate2());
-            fillChequeAmount2(data.getChequeReceiveAmount2());
-        }
-
-        if (isNotBlank(data.getChequeReceiveBank3())) {
-            fillChequeBank3(data.getChequeReceiveBank3());
-            fillChequeNo3(data.getChequeReceiveNo3());
-            fillChequeDate3(data.getChequeReceiveDate3());
-            fillChequeAmount3(data.getChequeReceiveAmount3());
-        }
-    }
     public void fillPaymentDetails(PaymentDetailsData data) {
-        waitForNgxSpinner();
         String mode = Objects.toString(data.getModeOfPayment(), "").trim();
         boolean cash = "Cash".equalsIgnoreCase(mode);
         boolean bankTransfer = "Bank Transfer".equalsIgnoreCase(mode);
@@ -131,6 +114,10 @@ public class PaymentDetails {
     }
     private enum ChequeForm { ISSUE, RECEIVE }
 
+    private static final int LC_DECIMALS = 2; // AED
+    private static final By PAYMENT_NET_AMOUNT = By.xpath(
+            "//app-text-box[@id='NetAmount']//input[not(@type='hidden')]");
+
     private static final By CHEQUE_BANK_CONTROLS = By.xpath(
             "(//div[normalize-space()='Cheque Bank'][not(.//div[normalize-space()='Cheque Bank'])]"
                     + " | //input[@id='RBank1' and not(@readonly)])"
@@ -144,7 +131,6 @@ public class PaymentDetails {
                 .until(driver -> {
                     boolean canIssue = false;
                     boolean canReceive = false;
-
                     for (WebElement field : driver.findElements(CHEQUE_BANK_CONTROLS)) {
                         if (!field.isDisplayed() || !field.isEnabled()) {
                             continue;
@@ -157,9 +143,117 @@ public class PaymentDetails {
                     }
 
                     if (canIssue == canReceive) {
-                        return null;
+                        return null; // Both or neither are ready. Poll again.
                     }
                     return canIssue ? ChequeForm.ISSUE : ChequeForm.RECEIVE;
                 });
+    }
+    private void fillReceivedCheques(PaymentDetailsData data) {
+        boolean hasCheque2 = isNotBlank(data.getChequeReceiveBank2());
+        boolean hasCheque3 = isNotBlank(data.getChequeReceiveBank3());
+
+        List<String> excelAmounts = new ArrayList<>(3);
+        excelAmounts.add(data.getChequeReceiveAmount1());
+        if (hasCheque2) {
+            excelAmounts.add(data.getChequeReceiveAmount2());
+        }
+        if (hasCheque3) {
+            excelAmounts.add(data.getChequeReceiveAmount3());
+        }
+
+        fillChequeBank1(data.getChequeReceiveBank1());
+        fillChequeNo1(data.getChequeReceiveNo1());
+        fillChequeDate1(data.getChequeReceiveDate1());
+
+        BigDecimal net = readPaymentNetAmount();
+        Iterator<BigDecimal> amounts = allocateChequeAmounts(net, excelAmounts).iterator();
+        fillChequeAmount1(amounts.next().toPlainString());
+
+        if (hasCheque2) {
+            fillChequeBank2(data.getChequeReceiveBank2());
+            fillChequeNo2(data.getChequeReceiveNo2());
+            fillChequeDate2(data.getChequeReceiveDate2());
+            fillChequeAmount2(amounts.next().toPlainString());
+        }
+        if (hasCheque3) {
+            fillChequeBank3(data.getChequeReceiveBank3());
+            fillChequeNo3(data.getChequeReceiveNo3());
+            fillChequeDate3(data.getChequeReceiveDate3());
+            fillChequeAmount3(amounts.next().toPlainString());
+        }
+
+        BigDecimal finalNet = readPaymentNetAmount();
+        if (net.compareTo(finalNet) != 0) {
+            throw new IllegalStateException("Net Amount changed from " + net + " to " + finalNet
+                    + " during cheque entry. Wait for fee recalculation before allocating amounts.");
+        }
+    }
+    private BigDecimal readPaymentNetAmount() {
+        return new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(5))
+                .ignoring(StaleElementReferenceException.class)
+                .withMessage("Payment Details Net Amount has no displayed value.")
+                .until(driver -> {
+                    WebElement input = driver.findElement(PAYMENT_NET_AMOUNT);
+                    String value = input.getDomProperty("value");
+                    return input.isDisplayed() && isNotBlank(value) ? parseLcAmount(value) : null;
+                });
+    }
+
+    private static List<BigDecimal> allocateChequeAmounts(BigDecimal net, List<String> excelAmounts) {
+        if (net.signum() <= 0) {
+            throw new IllegalStateException("Cannot allocate positive cheques for a Net Amount of " + net);
+        }
+        if (excelAmounts.size() == 1) {
+            return List.of(net);
+        }
+
+        List<BigDecimal> amounts = new ArrayList<>(excelAmounts.size());
+        BigDecimal remaining = net;
+        int blanks = 0;
+        for (String raw : excelAmounts) {
+            if (raw == null || raw.isBlank()) {
+                amounts.add(null);
+                blanks++;
+            } else {
+                BigDecimal fixed = parseLcAmount(raw);
+                if (fixed.signum() <= 0) {
+                    throw new IllegalArgumentException("A supplied cheque amount must be positive: " + raw);
+                }
+                amounts.add(fixed);
+                remaining = remaining.subtract(fixed);
+            }
+        }
+
+        if (blanks == 0 && remaining.signum() != 0) {
+            throw new IllegalArgumentException("Excel cheques total " + net.subtract(remaining)
+                    + " but Payment Details Net Amount is " + net);
+        }
+        if (blanks > 0 && remaining.compareTo(BigDecimal.valueOf(blanks, LC_DECIMALS)) < 0) {
+            throw new IllegalArgumentException("Only " + remaining + " is left for " + blanks
+                    + " blank cheque amount(s). Each needs at least one fils.");
+        }
+
+        for (int i = 0; i < amounts.size(); i++) {
+            if (amounts.get(i) == null) {
+                BigDecimal share = remaining.divide(BigDecimal.valueOf(blanks), LC_DECIMALS, RoundingMode.DOWN);
+                amounts.set(i, share);
+                remaining = remaining.subtract(share);
+                blanks--;
+            }
+        }
+        return amounts;
+    }
+
+    private static BigDecimal parseLcAmount(String raw) {
+        String text = raw.trim();
+        if (text.contains(",") && !text.matches("[+-]?\\d{1,3}(,\\d{3})+(\\.\\d+)?")) {
+            throw new IllegalArgumentException("Use a decimal point and valid thousands grouping: " + raw);
+        }
+        try {
+            return new BigDecimal(text.replace(",", ""))
+                    .setScale(LC_DECIMALS, RoundingMode.UNNECESSARY);
+        } catch (NumberFormatException | ArithmeticException ex) {
+            throw new IllegalArgumentException("Expected an AED amount with up to two decimal places: " + raw, ex);
+        }
     }
 }
