@@ -1,5 +1,6 @@
 package com.cinque.utils;
 
+import com.cinque.enums.Mode;
 import com.cinque.reports.ExtentLogger;
 import com.cinque.config.Configfactory;
 import com.cinque.driver.DriverManager;
@@ -8,13 +9,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.openqa.selenium.*;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Wait;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 import static com.cinque.enums.WaitType.*;
 import static org.openqa.selenium.support.ui.ExpectedConditions.*;
@@ -61,248 +63,196 @@ public class SeleniumUtils {
         return By.xpath("//li[@role='option'][contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), '"
                 + value.toLowerCase() + "')]");
     }
+    public static void selectMultiDropDown(By by, String panelId, String value) {
 
-    public static void selectMultiDropdown(By dropdown, String... values) {
-        String[] selections = expandCommaSeparatedValues(values);
-        if (selections.length == 0) {
-            return;
-        }
-
-        WebDriver driver = DriverManager.getDriver();
-        JavascriptExecutor js = (JavascriptExecutor) driver;
-
-        WebElement multiSelectRoot = resolveMultiSelectRoot(dropdown);
-        js.executeScript("arguments[0].scrollIntoView({block:'center'});", multiSelectRoot);
-
-        By panelLocator = resolveMultiSelectPanelLocator(multiSelectRoot);
-        openMultiSelectPanel(multiSelectRoot, panelLocator);
-
-        for (String value : selections) {
-            selectMultiSelectOption(panelLocator, value);
-        }
-
-        closeMultiSelectPanel(panelLocator);
+        PrimeMultiSelect.select(
+                DriverManager.getDriver(),
+                getWait(),
+                by,
+                panelId,
+                value
+        );
     }
+    public final class PrimeMultiSelect {
+        private PrimeMultiSelect() {}
 
-    public static void selectDropdown(By dropdown, String... values) {
-        if (isPrimeNgMultiSelect(dropdown)) {
-            selectMultiDropdown(dropdown, values);
-        } else {
-            for (String value : values) {
-                if (isNotBlank(value)) {
-                    selectDropDown(dropdown, value.trim());
+
+        /** A nonblank cell defines the complete selection. Reuse the project's wait unchanged. */
+        public static void select(WebDriver driver, Wait<WebDriver> wait, By trigger,
+                                  String panelId, String cell) {
+            select(driver, wait, trigger, panelId, cell, Mode.EXACT);
+        }
+
+        /** Supports calls written for the original standalone helper. */
+        public static void select(WebDriver driver, By trigger, String panelId, String cell, Mode mode) {
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            wait.pollingEvery(Duration.ofMillis(100));
+            select(driver, wait, trigger, panelId, cell, mode);
+        }
+
+        public static void select(WebDriver driver, Wait<WebDriver> wait, By trigger,
+                                  String panelId, String cell, Mode mode) {
+            if (cell == null || cell.isBlank()) return;
+            Set<String> wanted = new LinkedHashSet<>();
+            for (String label : cell.split(",")) {
+                if (!label.isBlank()) wanted.add(label.strip().toUpperCase(Locale.ROOT));
+            }
+            if (wanted.isEmpty()) return;
+            Objects.requireNonNull(mode, "Specify EXACT or ADD");
+
+            until(wait, "Cannot open " + panelId, d -> {
+                WebElement button = ExpectedConditions.elementToBeClickable(trigger).apply(d);
+                if (button == null) return false;
+                button.click();
+                return true;
+            });
+            WebElement panel = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(panelId)));
+            // Close on both success and failure. A close failure cannot hide a selection failure.
+            Popup popup = () -> {
+                new Actions(driver).sendKeys(Keys.ESCAPE).perform();
+                wait.until(ExpectedConditions.invisibilityOf(panel));
+            };
+            try (popup) {
+                synchronize(wait, panelId, wanted, mode);
+            }
+        }
+        private static void synchronize(Wait<WebDriver> wait, String panelId, Set<String> wanted, Mode mode) {
+            Map<String, Option> initial = until(wait, panelId + " - expected options " + wanted, d -> {
+                Map<String, Option> rows = read(d, panelId);
+                return rows.keySet().containsAll(wanted) ? rows : null;
+            });
+
+            // Validate the whole change before clearing anything. Remove extras before adding.
+            List<String> changes = new ArrayList<>();
+            List<String> add = new ArrayList<>();
+            for (var entry : initial.entrySet()) {
+                String name = entry.getKey();
+                Option option = entry.getValue();
+                if (mode == Mode.ADD && option.selected()) wanted.add(name);
+                if (option.selected() == wanted.contains(name)) continue;
+                option.checkEnabled();
+                (option.selected() ? changes : add).add(name);
+            }
+            changes.addAll(add);
+            Map<String, Option> current = initial;
+            for (String name : changes) {
+                boolean target = wanted.contains(name);
+                Option row = current.get(name);
+                if (row.selected() == target) continue;
+                try {
+                    row.click();
+                } catch (StaleElementReferenceException | ElementClickInterceptedException transientFailure) {
+                    // Only a failed interaction is retried. Recheck the current state before clicking.
+                    until(wait, panelId + " - cannot change " + name, d -> {
+                        Option fresh = read(d, panelId).get(name);
+                        if (fresh == null) return false;
+                        if (fresh.selected() != target) fresh.click();
+                        return true;
+                    });
+                }
+                // Poll without clicking. The confirmed result supplies fresh rows for the next change.
+                current = until(wait, panelId + " - expected " + name + " selected=" + target, d -> {
+                    Map<String, Option> rows = read(d, panelId);
+                    return rows.keySet().containsAll(initial.keySet()) && rows.get(name).selected() == target
+                            ? rows : null;
+                });
+            }
+
+            if (!matches(current, wanted)) {
+                until(wait, panelId + " - incorrect final selection, expected " + wanted,
+                        d -> matches(read(d, panelId), wanted));
+            }
+        }
+
+        private static boolean matches(Map<String, Option> rows, Set<String> wanted) {
+            return rows.keySet().containsAll(wanted) && rows.entrySet().stream()
+                    .allMatch(e -> e.getValue().selected() == wanted.contains(e.getKey()));
+        }
+        // Read the entire panel in one browser command. All clicks are native Selenium clicks.
+        private static final String READ_OPTIONS = """
+            const panel = document.getElementById(arguments[0]);
+            if (!panel || !panel.getClientRects().length) return [];
+            const filter = panel.querySelector('.p-multiselect-header input:not([type="checkbox"]):not([type="hidden"])');
+            if (filter && filter.value.trim()) return [];
+            const rows = panel.querySelectorAll(
+                'ul[role="listbox"][aria-multiselectable="true"] li[role="option"][aria-label]');
+            if (rows.length && Number(rows[0].getAttribute('aria-setsize')) > rows.length) return [];
+            return Array.from(rows, li => ({
+                label: li.getAttribute('aria-label'),
+                state: li.getAttribute('aria-selected') ?? li.getAttribute('aria-checked'),
+                disabled: li.getAttribute('data-p-disabled') === 'true' || li.getAttribute('aria-disabled') === 'true',
+                element: li
+            }));
+            """;
+
+        @SuppressWarnings("unchecked")
+        private static Map<String, Option> read(WebDriver driver, String panelId) {
+            var data = (List<Map<String, Object>>) ((JavascriptExecutor) driver).executeScript(READ_OPTIONS, panelId);
+            Map<String, Option> rows = new LinkedHashMap<>();
+            for (var item : data) {
+                String label = ((String) item.get("label")).strip();
+                String state = (String) item.get("state");
+                if (!"true".equals(state) && !"false".equals(state)) {
+                    throw new IllegalStateException(panelId + " - unknown checkbox state for " + label);
+                }
+                Option row = new Option(label, (WebElement) item.get("element"), Boolean.parseBoolean(state),
+                        Boolean.TRUE.equals(item.get("disabled")));
+                if (rows.put(label.toUpperCase(Locale.ROOT), row) != null) {
+                    throw new IllegalArgumentException(panelId + " - duplicate option " + label);
                 }
             }
-        }
-    }
-
-    private static boolean isPrimeNgMultiSelect(By dropdown) {
-        WebElement element = getWait().until(presenceOfElementLocated(dropdown));
-        return !element.findElements(By.xpath(
-                "./ancestor-or-self::p-multiselect | ./ancestor-or-self::*[contains(@class,'p-multiselect')]"
-        )).isEmpty();
-    }
-
-    private static WebElement resolveMultiSelectRoot(By dropdown) {
-        WebElement element = getWait().until(elementToBeClickable(dropdown));
-        List<WebElement> roots = element.findElements(By.xpath(
-                "./ancestor::p-multiselect[1] | ./ancestor::*[contains(@class,'p-multiselect') and not(contains(@class,'p-multiselect-panel'))][1]"
-        ));
-        return roots.isEmpty() ? element : roots.get(0);
-    }
-
-    private static By resolveMultiSelectPanelLocator(WebElement multiSelectRoot) {
-        String rootId = multiSelectRoot.getAttribute("id");
-        if (isNotBlank(rootId)) {
-            return By.id(rootId + "_list");
+            return rows;
         }
 
-        List<WebElement> comboboxes = multiSelectRoot.findElements(By.cssSelector(
-                "[role='combobox'], input[id], input[data-pc-name='multiselect']"
-        ));
-
-        for (WebElement combobox : comboboxes) {
-            String ariaControls = combobox.getAttribute("aria-controls");
-            if (isNotBlank(ariaControls)) {
-                return By.id(ariaControls);
+        private static <T> T until(Wait<WebDriver> wait, String message, Function<WebDriver, T> condition) {
+            try {
+                return wait.until(d -> {
+                    try {
+                        return condition.apply(d);
+                    } catch (StaleElementReferenceException | ElementClickInterceptedException e) {
+                        return null; // Re-read the row and its state after an Angular redraw or animation.
+                    }
+                });
+            } catch (TimeoutException e) {
+                throw new TimeoutException(message, e);
             }
         }
 
-        for (WebElement combobox : comboboxes) {
-            String id = combobox.getAttribute("id");
-            if (isNotBlank(id)) {
-                return By.id(id + "_list");
+        private record Option(String label, WebElement element, boolean selected, boolean disabled) {
+            void checkEnabled() {
+                if (disabled) throw new IllegalStateException("Disabled option: " + label);
+            }
+            void click() {
+                checkEnabled();
+                element.click();
             }
         }
 
-        throw new IllegalStateException("Unable to resolve PrimeNG multiselect panel for: " + multiSelectRoot);
-    }
-
-    private static void openMultiSelectPanel(WebElement multiSelectRoot, By panelLocator) {
-        if (isMultiSelectPanelOpen(panelLocator)) {
-            return;
-        }
-
-        WebDriver driver = DriverManager.getDriver();
-        WebElement trigger = multiSelectRoot.findElement(By.cssSelector(
-                ".p-multiselect-trigger, .p-multiselect-label-container, .p-multiselect"
-        ));
-        jsClick(driver, trigger);
-        getWait().until(visibilityOfElementLocated(panelLocator));
-    }
-
-    private static boolean isMultiSelectPanelOpen(By panelLocator) {
-        List<WebElement> panels = DriverManager.getDriver().findElements(panelLocator);
-        return !panels.isEmpty() && panels.get(0).isDisplayed();
-    }
-
-    private static void selectMultiSelectOption(By panelLocator, String value) {
-        WebDriver driver = DriverManager.getDriver();
-        String normalizedValue = value.toLowerCase();
-        String literal = xpathLiteral(normalizedValue);
-        String ariaMatch = "contains(translate(@aria-label,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),"
-                + literal + ")";
-        String textMatch = ".//span[contains(translate(normalize-space(.),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),"
-                + literal + ")]";
-
-        WebElement panel = getWait().until(visibilityOfElementLocated(panelLocator));
-        filterMultiSelectOptions(panel, value);
-
-        WebElement option = getWait().until(d -> {
-            WebElement visiblePanel = d.findElement(panelLocator);
-            List<WebElement> matches = visiblePanel.findElements(By.xpath(
-                    ".//li[@role='option' and not(contains(@class,'p-disabled')) and (" + ariaMatch + " or " + textMatch + ")]"
-            ));
-            return matches.isEmpty() ? null : matches.get(0);
-        });
-
-        if ("true".equalsIgnoreCase(option.getAttribute("aria-selected"))) {
-            clearMultiSelectFilter(panelLocator);
-            return;
-        }
-
-        WebElement checkbox = option.findElement(By.cssSelector(".p-checkbox-box, .p-checkbox"));
-        jsClick(driver, checkbox);
-
-        getWait().until(d -> "true".equalsIgnoreCase(
-                d.findElement(panelLocator)
-                        .findElement(By.xpath(".//li[@role='option' and (" + ariaMatch + " or " + textMatch + ")]"))
-                        .getAttribute("aria-selected")
-        ));
-
-        clearMultiSelectFilter(panelLocator);
-    }
-
-    private static void filterMultiSelectOptions(WebElement panel, String value) {
-        List<WebElement> filters = panel.findElements(By.cssSelector(
-                ".p-multiselect-filter, input[role='searchbox'], .p-multiselect-header input"
-        ));
-        if (filters.isEmpty()) {
-            return;
-        }
-
-        WebElement filter = filters.get(0);
-        filter.click();
-        filter.clear();
-        filter.sendKeys(value);
-    }
-
-    private static void clearMultiSelectFilter(By panelLocator) {
-        WebElement panel = DriverManager.getDriver().findElement(panelLocator);
-        List<WebElement> filters = panel.findElements(By.cssSelector(
-                ".p-multiselect-filter, input[role='searchbox'], .p-multiselect-header input"
-        ));
-        if (filters.isEmpty()) {
-            return;
-        }
-
-        filters.get(0).clear();
-    }
-
-    private static String xpathLiteral(String value) {
-        if (!value.contains("'")) {
-            return "'" + value + "'";
-        }
-        if (!value.contains("\"")) {
-            return "\"" + value + "\"";
-        }
-
-        String[] parts = value.split("'", -1);
-        StringBuilder expression = new StringBuilder("concat(");
-        for (int i = 0; i < parts.length; i++) {
-            if (i > 0) {
-                expression.append(", \"'\", ");
-            }
-            expression.append("'").append(parts[i]).append("'");
-        }
-        expression.append(")");
-        return expression.toString();
-    }
-
-    private static void closeMultiSelectPanel(By panelLocator) {
-        WebDriver driver = DriverManager.getDriver();
-        if (!isMultiSelectPanelOpen(panelLocator)) {
-            return;
-        }
-
-        driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
-        getWait().until(ExpectedConditions.invisibilityOfElementLocated(panelLocator));
-    }
-
-    private static void jsClick(WebDriver driver, WebElement element) {
-        try {
-            element.click();
-        } catch (Exception e) {
-            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+        @FunctionalInterface
+        private interface Popup extends AutoCloseable {
+            @Override void close();
         }
     }
-
-    private static String[] expandCommaSeparatedValues(String... values) {
-        List<String> expanded = new ArrayList<>();
-        if (values == null) {
-            return new String[0];
-        }
-
-        for (String value : values) {
-            if (!isNotBlank(value)) {
-                continue;
-            }
-            for (String part : value.split(",")) {
-                if (isNotBlank(part)) {
-                    expanded.add(part.trim());
-                }
-            }
-        }
-        return expanded.toArray(new String[0]);
-    }
-
-    public static String[] toArray(String data) {
-        if (data == null || data.trim().isEmpty()) {
-            return new String[0];
-        }
-        return data.split(",");
-    }
-
-    public static void selectDropDown(By by, String value) {
+        public static void selectDropDown(By by, String value) {
 
         WebDriver driver = DriverManager.getDriver();
 
         WebElement dropdown = getWait().until(elementToBeClickable(by));
         ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView(true);", dropdown);
-        waitForSleep(100);
+        waitForSleep(50);
 
         WebElement trigger = dropdown.findElement(By.cssSelector(".p-dropdown-trigger"));
         ((JavascriptExecutor) driver).executeScript("arguments[0].click();", trigger);
-        waitForSleep(100);
+        waitForSleep(50);
 
         WebElement filterInput = getWait().until(
                 visibilityOfElementLocated(By.cssSelector(".p-dropdown-panel .p-dropdown-filter"))
         );
 
         filterInput.click();
-        waitForSleep(100);
+        waitForSleep(50);
         filterInput.sendKeys(value.toUpperCase());
-        waitForSleep(200);
+        waitForSleep(50);
 
         By option = By.xpath(
                 "//li[@role='option'][contains(" +
@@ -330,7 +280,7 @@ public class SeleniumUtils {
             }
         }
 
-//        throw new RuntimeException("Dropdown selection failed for: " + value);
+       throw new RuntimeException("Dropdown selection failed for: " + value);
     }
 
     public static void selectDropdown(By dropdown, String value) {

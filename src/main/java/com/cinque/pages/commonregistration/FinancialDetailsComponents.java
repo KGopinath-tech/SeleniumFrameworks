@@ -21,17 +21,8 @@ public class FinancialDetailsComponents {
     private static final By TXT_ANNUAL_TURNOVER = By.id("AnnualTurnOver");
 
     private void selectServiceType(String serviceType) {
-        selectDropdown(DRP_SERVICE_TYPE, serviceType);
+        selectMultiDropDown(DRP_SERVICE_TYPE, "ServiceType_list", serviceType);
     }
-
-
-//    private void selectServiceType(String data) {
-//        String[] values = toArray(data);
-//
-//        for (String value : values) {
-//            selectMultiDropdown(DRP_SERVICE_TYPE, value.trim());
-//        }
-//    }
     private void selectEconomicActivity(String economicActivity) {
         selectDropdown(DRP_ECONOMIC_ACTIVITY, economicActivity);
     }

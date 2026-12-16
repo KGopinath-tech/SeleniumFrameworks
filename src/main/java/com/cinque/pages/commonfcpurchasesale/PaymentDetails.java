@@ -1,6 +1,7 @@
 package com.cinque.pages.commonfcpurchasesale;
 
 import com.cinque.driver.DriverManager;
+import com.cinque.enums.ChequeForm;
 import com.cinque.testdata.DTO.fcpurchasesaledata.PaymentDetailsData;
 import org.openqa.selenium.By;
 import org.openqa.selenium.StaleElementReferenceException;
@@ -112,7 +113,6 @@ public class PaymentDetails {
             fillReceivedCheques(data);
         }
     }
-    private enum ChequeForm { ISSUE, RECEIVE }
 
     private static final int LC_DECIMALS = 2; // AED
     private static final By PAYMENT_NET_AMOUNT = By.xpath(

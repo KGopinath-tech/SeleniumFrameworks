@@ -11,14 +11,14 @@ import static com.cinque.utils.SeleniumUtils.*;
 public class CustomerRegistrationPage {
 
 
-    private PersonalDetailsComponents personalDetails = new PersonalDetailsComponents();
-    private AddressComponents address = new AddressComponents();
-    private EmploymentComponents employmentDetails = new EmploymentComponents();
-    private FinancialDetailsComponents financialDetails = new FinancialDetailsComponents();
-    private OtherDetailsComponents otherDetails = new OtherDetailsComponents();
-    private PromotionComponents promotionDetails = new PromotionComponents();
-    private IdentityDetailsComponents identityDetails = new IdentityDetailsComponents();
-    private RepresentativeDetailsComponents representativeDetails = new RepresentativeDetailsComponents();
+    private final PersonalDetailsComponents personalDetails = new PersonalDetailsComponents();
+    private final AddressComponents address = new AddressComponents();
+    private final EmploymentComponents employmentDetails = new EmploymentComponents();
+    private final FinancialDetailsComponents financialDetails = new FinancialDetailsComponents();
+    private final OtherDetailsComponents otherDetails = new OtherDetailsComponents();
+    private final PromotionComponents promotionDetails = new PromotionComponents();
+    private final IdentityDetailsComponents identityDetails = new IdentityDetailsComponents();
+    private final RepresentativeDetailsComponents representativeDetails = new RepresentativeDetailsComponents();
 
     public void fillIndividualPersonalDetails(PersonalDetailsData data){personalDetails.fillIndividualPersonalDetails(data);}
     public void fillCorporatePersonalDetails(PersonalDetailsData data){personalDetails.fillCorporatePersonalDetails(data);}
